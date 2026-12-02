@@ -1,7 +1,7 @@
 # generator-alfresco-docker-installer
 > Alfresco Docker Installer
 
-[![Node.js >=18](https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js >=22.18](https://img.shields.io/badge/node-%3E%3D22.18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker Compose](https://img.shields.io/badge/docker%20compose-v2-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![ACS 6.1-26.3](https://img.shields.io/badge/ACS-6.1--26.3-0A6EBD)](https://github.com/Alfresco/alfresco-docker-installer)
 [![License: LGPL v3+](https://img.shields.io/badge/license-LGPL%20v3%2B-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0.html)
@@ -55,7 +55,7 @@ Get up and running with Alfresco in 5 minutes:
 
 ### Prerequisites
 
-- Node.js 18+ installed
+- Node.js 22.18+ installed
 - Docker and Docker Compose installed
 - At least 16GB RAM available for Docker
 
@@ -122,7 +122,7 @@ Hardware
 
 Software
 
-- Node.js: Version 18 or higher (required for ES module support)
+- Node.js: Version 22.18 or higher (required by yeoman-generator 10)
 - Docker: Docker Engine 20.10+ or Docker Desktop
 - Docker Compose: V2 (plugin syntax: `docker compose`) or V1 (standalone: `docker-compose`)
 - Yeoman: Installed via npm
@@ -1142,7 +1142,7 @@ nginx works identically on all platforms without platform-specific configuration
 **Solution**:
 1. Verify Node.js version:
    ```bash
-   node --version  # Should be 18.x or higher
+   node --version  # Should be 22.18 or higher
    ```
 
 2. Update Node.js if needed:
