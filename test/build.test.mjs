@@ -21,7 +21,9 @@ const REPRESENTATIVES = [
   { label: 'acs26.1-alfresco', overrides: { acsVersion: '26.1', searchType: 'alfresco', proxyType: 'nginx' } },
   { label: 'acs26.1-jeci', overrides: { acsVersion: '26.1', searchType: 'jeci', proxyType: 'nginx' } },
   { label: 'acs26.2-opensearch', overrides: { acsVersion: '26.2', searchType: 'opensearch', proxyType: 'nginx' } },
-  { label: 'acs26.2-jeci', overrides: { acsVersion: '26.2', searchType: 'jeci', proxyType: 'nginx' } }
+  { label: 'acs26.2-jeci', overrides: { acsVersion: '26.2', searchType: 'jeci', proxyType: 'nginx' } },
+  { label: 'acs26.3-opensearch', overrides: { acsVersion: '26.3', searchType: 'opensearch', proxyType: 'traefik' } },
+  { label: 'acs26.3-jeci', overrides: { acsVersion: '26.3', searchType: 'jeci', proxyType: 'nginx' } }
 ];
 
 // Copy the entire generated project (Dockerfiles, build contexts, config) from

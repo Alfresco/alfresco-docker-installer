@@ -27,7 +27,7 @@ function materialize(runResult, label) {
   return dir;
 }
 
-describe(`ACS 26.1 / 26.2 deployment combinations (${combinations.length} total)`, () => {
+describe(`ACS 26.1 / 26.2 / 26.3 deployment combinations (${combinations.length} total)`, () => {
   before(() => {
     if (!hasDocker) {
       console.warn(
@@ -77,6 +77,31 @@ describe(`ACS 26.1 / 26.2 deployment combinations (${combinations.length} total)
         // stock alfresco (26.1 only)
         assert.match(compose, /^\s{4}solr6:/m, 'solr6 service missing');
         assert.doesNotMatch(compose, /^\s{4}trackers:/m, 'unexpected trackers service');
+      }
+
+      // Alfresco Control Center (/admin) is part of the templates from ACS 26.3.
+      const controlCenter = overrides.acsVersion === '26.3';
+      assert.equal(
+        /^\s{4}control-center:/m.test(compose),
+        controlCenter,
+        'control-center service presence does not match the ACS version'
+      );
+      if (controlCenter) {
+        assert.match(
+          compose,
+          /image: quay\.io\/alfresco\/alfresco-control-center:\$\{CONTROL_CENTER_TAG\}/,
+          'control-center does not use the quay.io image'
+        );
+        if (overrides.proxyType === 'traefik') {
+          assert.match(compose, /PathPrefix\(`\/admin`\)/, 'traefik /admin route missing');
+        } else {
+          const nginxConf = fs.readFileSync(path.join(runResult.cwd, 'config', 'nginx.conf'), 'utf8');
+          assert.match(nginxConf, /location \/admin\/ \{/, 'nginx /admin location missing');
+          assert.match(nginxConf, /proxy_pass http:\/\/control-center:8080\/;/, 'nginx does not proxy to control-center');
+        }
+      } else if (overrides.proxyType !== 'traefik') {
+        const nginxConf = fs.readFileSync(path.join(runResult.cwd, 'config', 'nginx.conf'), 'utf8');
+        assert.doesNotMatch(nginxConf, /control-center/, 'unexpected control-center route in nginx.conf');
       }
 
       // OpenSearch Dashboards presence and port exposure match the selection.

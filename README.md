@@ -3,7 +3,7 @@
 
 [![Node.js >=18](https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker Compose](https://img.shields.io/badge/docker%20compose-v2-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
-[![ACS 6.1-26.2](https://img.shields.io/badge/ACS-6.1--26.2-0A6EBD)](https://github.com/Alfresco/alfresco-docker-installer)
+[![ACS 6.1-26.3](https://img.shields.io/badge/ACS-6.1--26.3-0A6EBD)](https://github.com/Alfresco/alfresco-docker-installer)
 [![License: LGPL v3+](https://img.shields.io/badge/license-LGPL%20v3%2B-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0.html)
 
 ## Table of Contents
@@ -28,12 +28,12 @@
 
 ## Description
 
-Since Alfresco Installer was discontinued from Alfresco 5.2, this project provides a command line installer for Alfresco Community 6.1, 6.2, 7.x, 23.x, 25.x, 26.1 and 26.2 to be used in Docker Compose installations.
+Since Alfresco Installer was discontinued from Alfresco 5.2, this project provides a command line installer for Alfresco Community 6.1, 6.2, 7.x, 23.x, 25.x, 26.1, 26.2 and 26.3 to be used in Docker Compose installations.
 
 This project generates a Docker Compose template ready to be used including the following features:
 
 * Memory limits for every service according to global memory available for Docker (using modern Docker Compose syntax)
-* Proxy selection: Choose between nginx (traditional) or Traefik (modern, label-based routing) for ACS 26.1 and 26.2
+* Proxy selection: Choose between nginx (traditional) or Traefik (modern, label-based routing) for ACS 26.1 and later
 * The project supports PostgreSQL and MariaDB as databases, but MySQL can also be used for the Community edition.
 * Search Services configured for environments using several languages for contents or from operative systems / browsers
 * Outbound Email service (smtp)
@@ -78,7 +78,7 @@ Get up and running with Alfresco in 5 minutes:
    ```
    
    Accept the defaults or customize as needed. For a quick test, use:
-   - ACS Version: 26.2 (latest)
+   - ACS Version: 26.3 (latest)
    - RAM: 16 GB (minimum)
    - HTTPS: No (for quick testing)
    - Proxy: nginx (traditional, default)
@@ -197,10 +197,10 @@ yo alfresco-docker-installer
 Several options are provided in order to build the configuration.
 
 ```
-? Which ACS version do you want to use? 26.2
+? Which ACS version do you want to use? 26.3
 ```
 
-You can use Alfresco 6.1, 6.2, 7.0, 7.1, 7.2, 7.3, 7.4, 23.1, 23.2, 23.3, 23.4, 25.1, 25.2, 25.3, 26.1 or 26.2
+You can use Alfresco 6.1, 6.2, 7.0, 7.1, 7.2, 7.3, 7.4, 23.1, 23.2, 23.3, 23.4, 25.1, 25.2, 25.3, 26.1, 26.2 or 26.3
 
 ```
 ? Do you want to deploy Alfresco in ARCH64 computer (like Apple Silicon)?
@@ -226,9 +226,9 @@ This option enables HTTPs for every service. Default SSL certificates (public an
   traefik
 ```
 
-> **Note**: This prompt only appears when deploying ACS 26.1 or 26.2. For all previous ACS versions (6.x, 7.x, 23.x, 25.x), only nginx is available and no selection is prompted.
+> **Note**: This prompt only appears when deploying ACS 26.1 or later. For all previous ACS versions (6.x, 7.x, 23.x, 25.x), only nginx is available and no selection is prompted.
 
-**Proxy Selection Guide** (ACS 26.1 and 26.2 only):
+**Proxy Selection Guide** (ACS 26.1 and later only):
 
 - **nginx** (Default): Traditional, file-based configuration using `nginx.conf`. Battle-tested and widely used.
   - + Proven reliability and performance
@@ -254,7 +254,7 @@ Both proxies support HTTP and HTTPS protocols with equivalent functionality. Cho
   Jeci community fork (vanilla Solr 9 / Java 17, standalone trackers)
 ```
 
-> **Note**: This prompt only appears when deploying ACS 26.2. Stock Alfresco Search Services (Solr 6) is not available for ACS 26.2.
+> **Note**: This prompt only appears when deploying ACS 26.2 or later. Stock Alfresco Search Services (Solr 6) is not available from ACS 26.2.
 
 - **OpenSearch + batch-indexer** (Default): Deploys OpenSearch instead of Solr, with the `alfresco-elasticsearch-batch-indexer` service handling continuous indexing. The ACS subsystem name remains `elasticsearch` as required by Alfresco internals. Only supported with PostgreSQL.
 - **Jeci community fork**: Community-maintained Solr 9 / Java 17 fork with standalone trackers, published as ready-to-run images.
@@ -263,7 +263,7 @@ Both proxies support HTTP and HTTPS protocols with equivalent functionality. Cho
 ? Do you want to use OpenSearch Dashboards (port 5601)? No
 ```
 
-> **Note**: This prompt only appears when deploying ACS 26.2 with the **OpenSearch + batch-indexer** search engine. It is not available for previous ACS versions or for the Jeci community fork.
+> **Note**: This prompt only appears when deploying ACS 26.2 or later with the **OpenSearch + batch-indexer** search engine. It is not available for previous ACS versions or for the Jeci community fork.
 
 Deploys an `opensearch-dashboards` service to browse and query the indexes created by the batch indexer. It is published directly on port 5601, bypassing the Web Proxy, so it is always reached over plain HTTP at `http://<serverName>:5601` regardless of the HTTPS selection. The service reserves 1 GB of the RAM budget, which is deducted from the amount available to the rest of the platform.
 
@@ -457,13 +457,13 @@ yo alfresco-docker-installer \
 
 **Parameter names reference**
 
-* `--acsVersion`: 6.1, 6.2, 7.0, 7.1, 7.2, 7.3, 7.4, 23.1, 23.2, 23.3, 23.4, 25.1, 25.2, 25.3, 26.1 or 26.2
+* `--acsVersion`: 6.1, 6.2, 7.0, 7.1, 7.2, 7.3, 7.4, 23.1, 23.2, 23.3, 23.4, 25.1, 25.2, 25.3, 26.1, 26.2 or 26.3
 * `--arch`: true or false (use ARCH64 Docker Images for Apple Silicon, ACS 7.3+ only)
 * `--ram`: number of GB available for Docker
 * `--https`: true or false
-* `--proxyType`: nginx or traefik (only for ACS 26.1 and 26.2, defaults to nginx)
+* `--proxyType`: nginx or traefik (only for ACS 26.1 and later, defaults to nginx)
 * `--searchType`: alfresco, opensearch or jeci
-* `--opensearchDashboards`: true or false (only for ACS 26.2 with `--searchType=opensearch`, defaults to false; exposes OpenSearch Dashboards on port 5601)
+* `--opensearchDashboards`: true or false (only for ACS 26.2 and later with `--searchType=opensearch`, defaults to false; exposes OpenSearch Dashboards on port 5601)
 * `--serverName`: localhost default
 * `--password`: admin user default password
 * `--port`: 80 default (443 for HTTPS)
@@ -492,7 +492,7 @@ yo alfresco-docker-installer \
   --port=443
 ```
 
-**Example with Jeci community fork (ACS 26.1 and 26.2):**
+**Example with Jeci community fork (ACS 26.1 and later):**
 
 ```bash
 yo alfresco-docker-installer \
@@ -796,11 +796,12 @@ $ docker volume rm $(docker volume ls -q --filter name=tmp_)
 * [alfresco-content-repository-community](https://hub.docker.com/r/alfresco/alfresco-content-repository-community)
 * [alfresco-share](https://hub.docker.com/r/alfresco/alfresco-share)
 * [alfresco-search-services](https://hub.docker.com/r/alfresco/alfresco-search-services)
-* [jeci/pristy-search-services](https://hub.docker.com/r/jeci/pristy-search-services) - Jeci community fork, Solr 9 (ACS 26.1 and 26.2, `--searchType=jeci`)
-* [jeci/pristy-indexing-trackers](https://hub.docker.com/r/jeci/pristy-indexing-trackers) - Standalone indexing trackers (ACS 26.1 and 26.2, `--searchType=jeci`)
-* [opensearchproject/opensearch](https://hub.docker.com/r/opensearchproject/opensearch) - Search engine (ACS 26.2)
-* [alfresco-elasticsearch-batch-indexing](https://hub.docker.com/r/alfresco/alfresco-elasticsearch-batch-indexing) - Batch indexer for OpenSearch (ACS 26.2)
-* [opensearchproject/opensearch-dashboards](https://hub.docker.com/r/opensearchproject/opensearch-dashboards) - Optional OpenSearch UI (ACS 26.2)
+* [jeci/pristy-search-services](https://hub.docker.com/r/jeci/pristy-search-services) - Jeci community fork, Solr 9 (ACS 26.1 and later, `--searchType=jeci`)
+* [jeci/pristy-indexing-trackers](https://hub.docker.com/r/jeci/pristy-indexing-trackers) - Standalone indexing trackers (ACS 26.1 and later, `--searchType=jeci`)
+* [opensearchproject/opensearch](https://hub.docker.com/r/opensearchproject/opensearch) - Search engine (ACS 26.2 and later)
+* [alfresco-elasticsearch-batch-indexing](https://hub.docker.com/r/alfresco/alfresco-elasticsearch-batch-indexing) - Batch indexer for OpenSearch (ACS 26.2 and later)
+* [opensearchproject/opensearch-dashboards](https://hub.docker.com/r/opensearchproject/opensearch-dashboards) - Optional OpenSearch UI (ACS 26.2 and later)
+* [quay.io/alfresco/alfresco-control-center](https://quay.io/repository/alfresco/alfresco-control-center) - Administration UI at `/admin` (ACS 26.3 and later)
 * [postgres](https://hub.docker.com/_/postgres)
 * [nginx:stable-alpine](https://hub.docker.com/_/nginx) - Traditional reverse proxy
 * [traefik:3.6](https://hub.docker.com/_/traefik) - Modern reverse proxy (ACS 26.1+)
@@ -834,6 +835,14 @@ Default credentials
 * user: admin
 * password: admin (or chosen password)
 
+http://localhost/admin
+
+Alfresco Control Center, the administration UI (ACS 26.3 and later).
+
+Default credentials
+* user: admin
+* password: admin (or chosen password)
+
 http://localhost/alfresco
 
 Default credentials
@@ -854,7 +863,7 @@ Default credentials
 
 http://localhost:5601
 
-OpenSearch Dashboards, when selected for ACS 26.2 with the OpenSearch search engine.
+OpenSearch Dashboards, when selected for ACS 26.2 or later with the OpenSearch search engine.
 
 Default credentials: none (the security plugin is disabled)
 
@@ -868,7 +877,7 @@ Default credentials
 * user: cn=admin,dc=alfresco,dc=org
 * password: admin
 
-## Traefik Dashboard (ACS 26.1 and 26.2 when using Traefik proxy)
+## Traefik Dashboard (ACS 26.1 and later when using Traefik proxy)
 
 When selecting Traefik as the proxy, an additional dashboard is available for monitoring and managing routing:
 
@@ -1226,7 +1235,7 @@ yo alfresco-docker-installer --configureHttpIp=true
 # Then specify your server's IP address
 ```
 
-OpenSearch Dashboards (ACS 26.2)
+OpenSearch Dashboards (ACS 26.2 and later)
 
 - Port 5601 is published directly and the dashboards security plugin is disabled, so anyone reaching that port has full read access to the search indexes
 - Leave `--opensearchDashboards` off for production deployments, or restrict port 5601 with a firewall rule

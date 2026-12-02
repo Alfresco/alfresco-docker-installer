@@ -1,13 +1,13 @@
 // Enumerates the deployment combinations exercised by the test suite for the
-// two versions that expose the proxy/search selectors: ACS 26.1 and 26.2.
+// versions that expose the proxy/search selectors: ACS 26.1, 26.2 and 26.3.
 //
 // Only combinations the generator actually accepts are produced:
 //   - 26.1 search backends: alfresco (stock Solr 6), jeci (Solr 9 fork)
-//   - 26.2 search backends: opensearch (default), jeci
-//   - proxy: nginx or traefik (both versions)
+//   - 26.2 and 26.3 search backends: opensearch (default), jeci
+//   - proxy: nginx or traefik (all versions)
 //   - opensearch is incompatible with MariaDB (generator throws), so that
 //     pairing is skipped on purpose.
-//   - OpenSearch Dashboards is only offered for 26.2 + opensearch, so it is
+//   - OpenSearch Dashboards is only offered for 26.2+ with opensearch, so it is
 //     varied only within that slice.
 //
 // The axes below are deliberately a curated cross-section rather than a full
@@ -17,7 +17,8 @@
 
 const VERSION_SEARCH = {
   '26.1': ['alfresco', 'jeci'],
-  '26.2': ['opensearch', 'jeci']
+  '26.2': ['opensearch', 'jeci'],
+  '26.3': ['opensearch', 'jeci']
 };
 
 const PROXIES = ['nginx', 'traefik'];

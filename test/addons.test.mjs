@@ -11,10 +11,10 @@ import { ALL_ADDONS, addonsForVersion } from '../generators/app/index.js';
 // catalog silently drops those addons - the availability tests below guard that.
 const ACS_VERSIONS = [
   '6.1', '6.2', '7.0', '7.1', '7.2', '7.3', '7.4',
-  '23.1', '23.2', '23.3', '23.4', '25.1', '25.2', '25.3', '26.1', '26.2'
+  '23.1', '23.2', '23.3', '23.4', '25.1', '25.2', '25.3', '26.1', '26.2', '26.3'
 ];
 
-const LATEST = '26.2';
+const LATEST = '26.3';
 
 function availableOn(acsVersion) {
   return addonsForVersion(acsVersion).map(a => a.value);

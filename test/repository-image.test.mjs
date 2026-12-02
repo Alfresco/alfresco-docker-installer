@@ -12,14 +12,14 @@ import { runGenerator } from './helpers/run-generator.mjs';
 async function repositoryDockerfile(acsVersion) {
   const runResult = await runGenerator({
     acsVersion,
-    searchType: acsVersion === '26.2' ? 'jeci' : 'alfresco'
+    searchType: (acsVersion === '26.2' || acsVersion === '26.3') ? 'jeci' : 'alfresco'
   });
   return fs.readFileSync(path.join(runResult.cwd, 'alfresco/Dockerfile'), 'utf8');
 }
 
 describe('Repository image user', () => {
   test('drops back to the unprivileged user on every version above 6.1', async () => {
-    for (const version of ['6.2', '7.0', '7.4', '23.1', '25.3', '26.1', '26.2']) {
+    for (const version of ['6.2', '7.0', '7.4', '23.1', '25.3', '26.1', '26.2', '26.3']) {
       const dockerfile = await repositoryDockerfile(version);
       assert.match(
         dockerfile,

@@ -75,7 +75,7 @@ export const ALL_ADDONS = [
     name: 'Alfresco OCR Transformer 1.0.0 (for Alfresco 7+)',
     value: 'alf-tengine-ocr',
     checked: false,
-    acsVersions: ['7.0', '7.1', '7.2', '7.3', '7.4', '23.1', '23.2', '23.3', '23.4', '25.1', '25.2', '25.3', '26.1', '26.2']
+    acsVersions: ['7.0', '7.1', '7.2', '7.3', '7.4', '23.1', '23.2', '23.3', '23.4', '25.1', '25.2', '25.3', '26.1', '26.2', '26.3']
   },
   {
     name: 'ESign Cert 1.8.4',
@@ -113,11 +113,11 @@ export default class AppGenerator extends Generator {
 
     // Register all command-line options. Boolean values are accepted as optional
     // strings so both --flag and the documented --flag=true|false forms work.
-    this.option('acsVersion', { type: String, description: 'ACS version (6.1, 6.2, 7.0, 7.1, 7.2, 7.3, 7.4, 23.1, 23.2, 23.3, 23.4, 25.1, 25.2, 25.3, 26.1, 26.2)' });
+    this.option('acsVersion', { type: String, description: 'ACS version (6.1, 6.2, 7.0, 7.1, 7.2, 7.3, 7.4, 23.1, 23.2, 23.3, 23.4, 25.1, 25.2, 25.3, 26.1, 26.2, 26.3)' });
     this.option('arch', booleanOption('Use ARCH64 Docker images for Apple Silicon (ACS 7.3+ only)'));
     this.option('ram', { type: String, description: 'RAM in GB available for Alfresco (minimum 16)' });
     this.option('https', booleanOption('Use HTTPS for Web Proxy'));
-    this.option('proxyType', { type: String, description: 'Proxy type: nginx or traefik (ACS 26.1 only)' });
+    this.option('proxyType', { type: String, description: 'Proxy type: nginx or traefik (ACS 26.1 and later)' });
     this.option('serverName', { type: String, description: 'Server name (e.g., localhost, alfresco.com)' });
     this.option('password', { type: String, description: 'Admin user password' });
     this.option('port', { type: String, description: 'HTTP/HTTPS port' });
@@ -129,8 +129,8 @@ export default class AppGenerator extends Generator {
     this.option('mariadb', booleanOption('Use MariaDB instead of PostgreSQL'));
     this.option('crossLocale', booleanOption('Support multiple languages'));
     this.option('enableContentIndexing', booleanOption('Enable content indexing in documents'));
-    this.option('searchType', { type: String, description: 'Search engine: alfresco (stock Search Services) or jeci (Solr 9 / Java 17 community fork with standalone trackers) (ACS 26.1); opensearch or jeci (ACS 26.2)' });
-    this.option('opensearchDashboards', booleanOption('Deploy OpenSearch Dashboards on port 5601 (ACS 26.2 with the opensearch search backend only)'));
+    this.option('searchType', { type: String, description: 'Search engine: alfresco (stock Search Services) or jeci (Solr 9 / Java 17 community fork with standalone trackers) (ACS 26.1); opensearch or jeci (ACS 26.2 and later)' });
+    this.option('opensearchDashboards', booleanOption('Deploy OpenSearch Dashboards on port 5601 (ACS 26.2 and later, with the opensearch search backend only)'));
     this.option('solrHttpMode', { type: String, description: 'Alfresco-SOLR communication: http, https, or secret' });
     this.option('activemq', booleanOption('Enable Events service (ActiveMQ)'));
     this.option('activeMqCredentials', booleanOption('Use credentials for ActiveMQ'));
@@ -143,7 +143,7 @@ export default class AppGenerator extends Generator {
     this.option('startscript', booleanOption('Generate start script'));
     this.option('volumesscript', booleanOption('Generate volume creation script for Linux'));
     this.option('dockerDesktop', booleanOption('Deprecated: retained for backwards compatibility, no longer affects Traefik configuration'));
-    this.option('searchType', { type: String, description: 'Search engine for ACS 26.2: opensearch (OpenSearch + batch-indexer) or jeci (Solr 9 community fork)' });
+    this.option('searchType', { type: String, description: 'Search engine for ACS 26.2 and later: opensearch (OpenSearch + batch-indexer) or jeci (Solr 9 community fork)' });
   }
 
   // Options to be chosen by the user
@@ -163,8 +163,8 @@ export default class AppGenerator extends Generator {
         type: 'select',
         name: 'acsVersion',
         message: 'Which ACS version do you want to use?',
-        choices: [ '6.1', '6.2', '7.0', '7.1', '7.2', '7.3', '7.4', '23.1', '23.2', '23.3', '23.4', '25.1', '25.2', '25.3', '26.1', '26.2' ],
-        default: '26.2'
+        choices: [ '6.1', '6.2', '7.0', '7.1', '7.2', '7.3', '7.4', '23.1', '23.2', '23.3', '23.4', '25.1', '25.2', '25.3', '26.1', '26.2', '26.3' ],
+        default: '26.3'
       },
       {
         when: function (response) {
@@ -191,7 +191,7 @@ export default class AppGenerator extends Generator {
       {
         when: function (response) {
           var version = response.acsVersion || self.options.acsVersion;
-          return version === '26.1' || version === '26.2';
+          return !!version && compare(semver(version), '26.1', '>=');
         },
         type: 'select',
         name: 'proxyType',
@@ -202,7 +202,7 @@ export default class AppGenerator extends Generator {
       {
         when: function (response) {
           var version = response.acsVersion || self.options.acsVersion;
-          return version === '26.2';
+          return usesOpenSearchStack(version);
         },
         type: 'list',
         name: 'searchType',
@@ -582,7 +582,8 @@ export default class AppGenerator extends Generator {
           https: (this.props.https ? 'true' : 'false'),
           solrHttps: (this.props.solrHttpMode === 'https' ? 'true' : 'false'),
           ldap: (this.props.ldap ? 'true' : 'false'),
-          searchType: this.props.searchType
+          searchType: this.props.searchType,
+          controlCenter: (supportsControlCenter(this.props.acsVersion) ? 'true' : 'false')
         }
       );
       if (this.props.https) {
@@ -903,23 +904,34 @@ function supportsOpenSearchDashboards(acsVersion) {
   return !!acsVersion && compare(semver(acsVersion), '26.2', '>=');
 }
 
+// From ACS 26.2, stock Alfresco Search Services (Solr 6) is gone: the search backends
+// are opensearch (default) and jeci.
+function usesOpenSearchStack(acsVersion) {
+  return !!acsVersion && compare(semver(acsVersion), '26.2', '>=');
+}
+
+// Alfresco Control Center (/admin) is part of the templates from ACS 26.3.
+function supportsControlCenter(acsVersion) {
+  return !!acsVersion && compare(semver(acsVersion), '26.3', '>=');
+}
+
 function usesActiveMqCredentials(props) {
   return !!props.activemq && (requiresActiveMqCredentials(props.acsVersion) || !!props.activeMqCredentials);
 }
 
 function applyDerivedDefaults(props) {
   // Search engine.
-  // ACS 26.2 dropped stock Alfresco Search Services (Solr 6): the only backends are
-  // opensearch (default) and jeci. All other versions default to stock 'alfresco',
+  // ACS 26.2 and later dropped stock Alfresco Search Services (Solr 6): the only backends
+  // are opensearch (default) and jeci. All other versions default to stock 'alfresco',
   // with jeci also selectable on 26.1.
-  if (props.acsVersion === '26.2') {
+  if (usesOpenSearchStack(props.acsVersion)) {
     if (props.searchType !== 'jeci' && props.searchType !== 'opensearch') {
       props.searchType = 'opensearch';
     }
   } else if (props.searchType === 'jeci' && props.acsVersion !== '26.1') {
     props.searchType = 'alfresco';
   } else if (props.searchType !== 'jeci') {
-    // opensearch is exclusive to 26.2; any non-jeci value elsewhere falls back to stock.
+    // opensearch needs 26.2 or later; any non-jeci value elsewhere falls back to stock.
     props.searchType = 'alfresco';
   }
 
@@ -951,7 +963,7 @@ function applyDerivedDefaults(props) {
     props.activeMqPassword = props.activeMqPassword || 'password';
   }
 
-  // Default to nginx for all versions (only 26.1 and 26.2 can select traefik)
+  // Default to nginx for all versions (only 26.1 and later can select traefik)
   props.proxyType = props.proxyType || 'nginx';
 
   // Retain deprecated dockerDesktop option for backwards compatibility

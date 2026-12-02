@@ -23,7 +23,7 @@ async function generate(acsVersion, overrides) {
   };
 }
 
-for (const acsVersion of ['26.1', '26.2']) {
+for (const acsVersion of ['26.1', '26.2', '26.3']) {
   describe(`Jeci fork with mTLS (solrHttpMode=https) on ACS ${acsVersion}`, () => {
     test('Solr serves TLS and requires a client certificate', async () => {
       const { compose } = await generate(acsVersion, { solrHttpMode: 'https' });

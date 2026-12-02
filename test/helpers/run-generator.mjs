@@ -11,7 +11,7 @@ export const GENERATOR_PATH = path.resolve(__dirname, '../../generators/app/inde
 // override only the keys they care about; everything else keeps these defaults
 // so the generator never blocks on an unanswered question.
 const DEFAULT_ANSWERS = {
-  acsVersion: '26.2',
+  acsVersion: '26.3',
   arch: false,
   ram: '16',
   https: false,
