@@ -540,7 +540,8 @@ services:
             - "--providers.docker.endpoint=unix:///var/run/docker.sock"
 <% if (https == 'true') { %>
             - "--entrypoints.websecure.address=:<%=port%>"
-            - "--entrypoints.websecure.http.tls=true"<% } else { %>
+            - "--entrypoints.websecure.http.tls=true"
+            - "--providers.file.filename=/etc/traefik/tls.yml"<% } else { %>
             - "--entrypoints.web.address=:<%=port%>"<% } %>
             - "--entrypoints.web.transport.respondingTimeouts.readTimeout=20m"
             - "--entryPoints.traefik.address=:8888"
@@ -567,7 +568,8 @@ services:
             - /var/run/docker.sock:/var/run/docker.sock:ro
             - ./config/nginx.htpasswd:/etc/nginx/conf.d/nginx.htpasswd:ro<% if (https == 'true') { %>
             - ./config/cert/localhost.cer:/certs/localhost.cer:ro
-            - ./config/cert/localhost.key:/certs/localhost.key:ro<% } %><% } %>
+            - ./config/cert/localhost.key:/certs/localhost.key:ro
+            - ./config/traefik-tls.yml:/etc/traefik/tls.yml:ro<% } %><% } %>
 
     <% if (smtp == 'true') { %>
     smtp:

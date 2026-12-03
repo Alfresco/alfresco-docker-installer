@@ -7,6 +7,9 @@ import banner from './banner.js';
 import { createMD4 } from 'hash-wasm';
 import { compare } from 'compare-versions';
 
+// Values of the tlsKeyExchange option.
+const TLS_KEY_EXCHANGES = ['hybrid', 'pq-only', 'classical'];
+
 const BOOLEAN_OPTION_NAMES = new Set([
   'arch',
   'https',
@@ -118,6 +121,7 @@ export default class AppGenerator extends Generator {
     this.option('ram', { type: String, description: 'RAM in GB available for Alfresco (minimum 16)' });
     this.option('https', booleanOption('Use HTTPS for Web Proxy'));
     this.option('proxyType', { type: String, description: 'Proxy type: nginx or traefik (ACS 26.1 and later)' });
+    this.option('tlsKeyExchange', { type: String, description: 'TLS key exchange of the proxy with HTTPS: hybrid (post-quantum X25519MLKEM768 first, classical fallback), pq-only or classical' });
     this.option('serverName', { type: String, description: 'Server name (e.g., localhost, alfresco.com)' });
     this.option('password', { type: String, description: 'Admin user password' });
     this.option('port', { type: String, description: 'HTTP/HTTPS port' });
@@ -198,6 +202,20 @@ export default class AppGenerator extends Generator {
         message: 'Which proxy would you like to use?',
         choices: ['nginx', 'traefik'],
         default: 'nginx'
+      },
+      {
+        when: function (response) {
+          return response.https || self.options.https;
+        },
+        type: 'select',
+        name: 'tlsKeyExchange',
+        message: 'Which TLS key exchange should the proxy use?',
+        choices: [
+          { name: 'hybrid: post-quantum X25519MLKEM768 first, classical fallback for old clients', value: 'hybrid' },
+          { name: 'pq-only: post-quantum hybrid groups and TLS 1.3 only (old clients fail)', value: 'pq-only' },
+          { name: 'classical: no post-quantum group', value: 'classical' }
+        ],
+        default: 'hybrid'
       },
       {
         when: function (response) {
@@ -525,6 +543,7 @@ export default class AppGenerator extends Generator {
           activeMqPassword: this.props.activeMqPassword,
           repository: (this.props.arch ? 'angelborroy' : 'alfresco'),
           proxyType: this.props.proxyType,
+          tlsKeyExchange: this.props.tlsKeyExchange,
           searchType: this.props.searchType,
           opensearchDashboards: (this.props.opensearchDashboards ? 'true' : 'false'),
           sslStoreType: (this.props.searchType === 'jeci' ? 'PKCS12' : 'JCEKS'),
@@ -580,6 +599,7 @@ export default class AppGenerator extends Generator {
         {
           port: this.props.port,
           https: (this.props.https ? 'true' : 'false'),
+          tlsKeyExchange: this.props.tlsKeyExchange,
           solrHttps: (this.props.solrHttpMode === 'https' ? 'true' : 'false'),
           ldap: (this.props.ldap ? 'true' : 'false'),
           searchType: this.props.searchType,
@@ -590,6 +610,14 @@ export default class AppGenerator extends Generator {
         this.fs.copy(
           this.templatePath('images/config/cert'),
           this.destinationPath('config/cert')
+        );
+      }
+      // Traefik reads its certificate and TLS options from a file provider
+      if (this.props.https && this.props.proxyType === 'traefik') {
+        this.fs.copyTpl(
+          this.templatePath('images/config/traefik/tls.yml'),
+          this.destinationPath('config/traefik-tls.yml'),
+          { tlsKeyExchange: this.props.tlsKeyExchange }
         );
       }
       // Copy mTLS Keystores
@@ -966,6 +994,9 @@ function applyDerivedDefaults(props) {
   // Default to nginx for all versions (only 26.1 and later can select traefik)
   props.proxyType = props.proxyType || 'nginx';
 
+  // The key exchange only applies to HTTPS; hybrid is the default.
+  props.tlsKeyExchange = props.tlsKeyExchange || 'hybrid';
+
   // Retain deprecated dockerDesktop option for backwards compatibility
   if (props.dockerDesktop === undefined) {
     props.dockerDesktop = false;
@@ -1029,5 +1060,8 @@ function validateInputs(props) {
   }
   if (!props.password || props.password.length < 4) {
     throw new Error('Password must be at least 4 characters long.');
+  }
+  if (!TLS_KEY_EXCHANGES.includes(props.tlsKeyExchange)) {
+    throw new Error('tlsKeyExchange must be one of: ' + TLS_KEY_EXCHANGES.join(', ') + '.');
   }
 }

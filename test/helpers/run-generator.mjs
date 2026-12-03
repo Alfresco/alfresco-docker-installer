@@ -16,6 +16,7 @@ const DEFAULT_ANSWERS = {
   ram: '16',
   https: false,
   proxyType: 'nginx',
+  tlsKeyExchange: 'hybrid',
   searchType: 'opensearch',
   serverName: 'localhost',
   password: 'admin',

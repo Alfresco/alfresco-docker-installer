@@ -249,6 +249,29 @@ Both proxies support HTTP and HTTPS protocols with equivalent functionality. Cho
 > **Note**: For ACS 26.1, Traefik now follows the same Docker provider model used by `acs-deployment`: it mounts `/var/run/docker.sock` and connects through the Unix socket on macOS, Linux and Windows Docker Desktop/WSL2.
 
 ```
+? Which TLS key exchange should the proxy use?
+  hybrid: post-quantum X25519MLKEM768 first, classical fallback for old clients
+  pq-only: post-quantum hybrid groups and TLS 1.3 only (old clients fail)
+  classical: no post-quantum group
+```
+
+This prompt only appears with HTTPS. It sets the key exchange of the HTTPS port of the proxy.
+
+- **hybrid** (default): the proxy offers the post-quantum hybrid `X25519MLKEM768` (X25519 plus ML-KEM-768) first. Traffic recorded today cannot be decrypted later with a quantum computer, as long as ML-KEM holds. Old clients still connect with classical groups. With Traefik, the ML-KEM-1024 hybrid (`SecP384r1MLKEM1024`) is offered too.
+- **pq-only**: only post-quantum hybrid groups, TLS 1.3 only. nginx offers `X25519MLKEM768` and `SecP384r1MLKEM1024`; Traefik offers `X25519MLKEM768` (its configuration does not accept the other names).
+- **classical**: X25519, P-256 and P-384 only. Use it only when a client or a network device fails with the larger post-quantum handshake.
+
+To check the group, use OpenSSL 3.5 or later:
+
+```
+openssl s_client -connect localhost:443 -groups X25519MLKEM768 </dev/null 2>&1 | grep 'Negotiated TLS1.3 group'
+```
+
+This covers the HTTPS port of the proxy only. Certificates are RSA, and the connections between the Alfresco services use the JDK of each image. For post-quantum TLS on those connections, see [quantum-resistant-alfresco-tls](https://github.com/aborroy/quantum-resistant-alfresco-tls).
+
+With Traefik and HTTPS, the generated `config/traefik-tls.yml` holds the certificate from `config/cert` and the TLS options.
+
+```
 ? Which search engine would you like to use?
   OpenSearch + batch-indexer
   Jeci community fork (vanilla Solr 9 / Java 17, standalone trackers)
@@ -462,6 +485,7 @@ yo alfresco-docker-installer \
 * `--ram`: number of GB available for Docker
 * `--https`: true or false
 * `--proxyType`: nginx or traefik (only for ACS 26.1 and later, defaults to nginx)
+* `--tlsKeyExchange`: hybrid, pq-only or classical (with `--https`, defaults to hybrid)
 * `--searchType`: alfresco, opensearch or jeci
 * `--opensearchDashboards`: true or false (only for ACS 26.2 and later with `--searchType=opensearch`, defaults to false; exposes OpenSearch Dashboards on port 5601)
 * `--serverName`: localhost default
@@ -585,6 +609,7 @@ Runtime bind-mount folders under `data/` and `logs/` are typically created after
 ├── config                  > Proxy and access configuration
 │   ├── nginx.conf          > NGINX configuration file
 │   ├── nginx.htpasswd      > Password file protecting Solr Web Console access
+│   ├── traefik-tls.yml     > [HTTPS, Traefik] Certificate and TLS options for Traefik
 │   └── cert                > [HTTPS] Self-signed certificate placeholders
 │       ├── localhost.cer   > Public part of the SSL certificate
 │       └── localhost.key   > Private part of the SSL certificate
