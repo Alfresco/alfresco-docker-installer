@@ -32,10 +32,11 @@ describe('TLS key exchange with nginx', () => {
     assert.match(conf, /ssl_protocols\s+TLSv1\.3;/);
   });
 
-  test('classical has no post-quantum group', async () => {
+  test('classical has no post-quantum group and no 256-bit curve', async () => {
     const r = await runGenerator({ https: true, port: '443', tlsKeyExchange: 'classical' });
     const conf = read(r, 'config/nginx.conf');
-    assert.match(conf, /ssl_ecdh_curve\s+X25519:prime256v1:secp384r1;/);
+    assert.match(conf, /ssl_ecdh_curve\s+secp384r1:secp521r1;/);
+    assert.doesNotMatch(conf, /X25519|prime256v1/);
     assert.doesNotMatch(conf, /MLKEM/);
   });
 
@@ -67,10 +68,11 @@ describe('TLS key exchange with Traefik', () => {
     assert.match(tls, /minVersion: VersionTLS12/);
   });
 
-  test('classical lists only classical groups', async () => {
+  test('classical lists only P-384 and P-521', async () => {
     const r = await runGenerator({ acsVersion: '26.3', proxyType: 'traefik', https: true, port: '443', tlsKeyExchange: 'classical' });
     const tls = read(r, 'config/traefik-tls.yml');
-    assert.match(tls, /curvePreferences:\n\s+- X25519\n\s+- CurveP256\n\s+- CurveP384\n/);
+    assert.match(tls, /curvePreferences:\n\s+- CurveP384\n\s+- CurveP521\n/);
+    assert.doesNotMatch(tls, /X25519|CurveP256/);
   });
 
   test('plain HTTP writes no Traefik TLS file', async () => {

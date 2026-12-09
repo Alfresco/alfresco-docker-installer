@@ -6,6 +6,7 @@ import Generator from 'yeoman-generator';
 import banner from './banner.js';
 import { createMD4 } from 'hash-wasm';
 import { compare } from 'compare-versions';
+import { CERT_KEY_TYPES, isSharedCertificate, selfSignedCertificate } from './cert.js';
 
 // Values of the tlsKeyExchange option.
 const TLS_KEY_EXCHANGES = ['hybrid', 'pq-only', 'classical'];
@@ -121,6 +122,7 @@ export default class AppGenerator extends Generator {
     this.option('ram', { type: String, description: 'RAM in GB available for Alfresco (minimum 16)' });
     this.option('https', booleanOption('Use HTTPS for Web Proxy'));
     this.option('proxyType', { type: String, description: 'Proxy type: nginx or traefik (ACS 26.1 and later)' });
+    this.option('certKeyType', { type: String, description: 'Key of the self-signed HTTPS certificate: p384 (ECDSA P-384) or rsa3072 (for clients that need RSA)' });
     this.option('tlsKeyExchange', { type: String, description: 'TLS key exchange of the proxy with HTTPS: hybrid (post-quantum X25519MLKEM768 first, classical fallback), pq-only or classical' });
     this.option('serverName', { type: String, description: 'Server name (e.g., localhost, alfresco.com)' });
     this.option('password', { type: String, description: 'Admin user password' });
@@ -216,6 +218,19 @@ export default class AppGenerator extends Generator {
           { name: 'classical: no post-quantum group', value: 'classical' }
         ],
         default: 'hybrid'
+      },
+      {
+        when: function (response) {
+          return response.https || self.options.https;
+        },
+        type: 'select',
+        name: 'certKeyType',
+        message: 'Which key should the self-signed HTTPS certificate use?',
+        choices: [
+          { name: 'p384: ECDSA P-384', value: 'p384' },
+          { name: 'rsa3072: RSA 3072, for clients that need RSA', value: 'rsa3072' }
+        ],
+        default: 'p384'
       },
       {
         when: function (response) {
@@ -481,6 +496,22 @@ export default class AppGenerator extends Generator {
 
   }
 
+  // Writes the self-signed HTTPS certificate of the proxy. A project that already has its own
+  // certificate keeps it; a project with the pair that older versions shared gets a new one.
+  // The leading underscore keeps Yeoman from running this method as a task.
+  _writeCertificate() {
+    const certPath = this.destinationPath('config/cert/localhost.cer');
+    const keyPath = this.destinationPath('config/cert/localhost.key');
+    const existing = this.fs.exists(certPath) && this.fs.exists(keyPath) ? this.fs.read(certPath) : null;
+    this.certificateKept = existing !== null && !isSharedCertificate(existing);
+    if (this.certificateKept) {
+      return;
+    }
+    const { cert, key } = selfSignedCertificate({ serverName: this.props.serverName, keyType: this.props.certKeyType });
+    this.fs.write(certPath, cert);
+    this.fs.write(keyPath, key);
+  }
+
   // Generate boilerplate from "templates" folder
   async writing() {
     try {
@@ -607,10 +638,7 @@ export default class AppGenerator extends Generator {
         }
       );
       if (this.props.https) {
-        this.fs.copy(
-          this.templatePath('images/config/cert'),
-          this.destinationPath('config/cert')
-        );
+        this._writeCertificate();
       }
       // Traefik reads its certificate and TLS options from a file provider
       if (this.props.https && this.props.proxyType === 'traefik') {
@@ -800,9 +828,12 @@ export default class AppGenerator extends Generator {
       const proxyName = this.props.proxyType === 'traefik' ? 'Traefik' : 'NGINX';
       this.log('\n   ---------------------------------------------------------------\n' +
         `   WARNING: You selected HTTPs for the ${proxyName} Web Proxy. \n` +
-        '   Default certificates localhost.cer and localhost.key have been \n' +
-        '   provided in config/cert folder. \n' +
-        '   You may replace these certificates by your own. \n' +
+        (this.certificateKept
+          ? '   The certificate in config/cert was kept. \n'
+          : '   A new self-signed certificate for this project was written to \n' +
+            '   config/cert/localhost.cer and localhost.key. \n') +
+        '   Browsers do not trust it: replace both files with your own \n' +
+        '   certificate for production. \n' +
         '   ---------------------------------------------------------------\n');
     }
     if (this.props.proxyType === 'traefik') {
@@ -996,6 +1027,7 @@ function applyDerivedDefaults(props) {
 
   // The key exchange only applies to HTTPS; hybrid is the default.
   props.tlsKeyExchange = props.tlsKeyExchange || 'hybrid';
+  props.certKeyType = props.certKeyType || 'p384';
 
   // Retain deprecated dockerDesktop option for backwards compatibility
   if (props.dockerDesktop === undefined) {
@@ -1063,5 +1095,8 @@ function validateInputs(props) {
   }
   if (!TLS_KEY_EXCHANGES.includes(props.tlsKeyExchange)) {
     throw new Error('tlsKeyExchange must be one of: ' + TLS_KEY_EXCHANGES.join(', ') + '.');
+  }
+  if (!CERT_KEY_TYPES.includes(props.certKeyType)) {
+    throw new Error('certKeyType must be one of: ' + CERT_KEY_TYPES.join(', ') + '.');
   }
 }

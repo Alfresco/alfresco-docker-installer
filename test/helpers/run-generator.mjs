@@ -10,13 +10,14 @@ export const GENERATOR_PATH = path.resolve(__dirname, '../../generators/app/inde
 // Full set of prompt answers the generator can ask. Individual combinations
 // override only the keys they care about; everything else keeps these defaults
 // so the generator never blocks on an unanswered question.
-const DEFAULT_ANSWERS = {
+export const DEFAULT_ANSWERS = {
   acsVersion: '26.3',
   arch: false,
   ram: '16',
   https: false,
   proxyType: 'nginx',
   tlsKeyExchange: 'hybrid',
+  certKeyType: 'p384',
   searchType: 'opensearch',
   serverName: 'localhost',
   password: 'admin',

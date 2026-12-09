@@ -218,7 +218,17 @@ Alfresco platform could work with less than 16 GB RAM, but it's recommended to p
 ? Do you want to use HTTPs for Web Proxy?
 ```
 
-This option enables HTTPs for every service. Default SSL certificates (public and private) are provided in `config/cert` folder. These certificates are not recommended for prod environments, so it's required to replace these files with your own certificates.
+This option enables HTTPs for every service. The generator writes a new self-signed certificate for each project to `config/cert` (`localhost.cer` and `localhost.key`), for the server name, `localhost` and the loopback addresses. Browsers do not trust a self-signed certificate, so for production replace both files with your own certificate and key, with the same names. When you run the generator again in a project, a certificate that is already in `config/cert` is kept.
+
+> **Note**: Projects made with versions up to 1.9.0 share one certificate and private key, which were part of the generator. Anyone can download that key. Run the generator again in such a project, or put your own certificate in `config/cert`.
+
+```
+? Which key should the self-signed HTTPS certificate use?
+  p384: ECDSA P-384
+  rsa3072: RSA 3072, for clients that need RSA
+```
+
+This prompt only appears with HTTPS. **p384** (default) makes an ECDSA P-384 key, signed with SHA-384. Use **rsa3072** only for clients that cannot use an ECDSA certificate.
 
 ```
 ? Which proxy would you like to use?
@@ -259,7 +269,9 @@ This prompt only appears with HTTPS. It sets the key exchange of the HTTPS port 
 
 - **hybrid** (default): the proxy offers the post-quantum hybrid `X25519MLKEM768` (X25519 plus ML-KEM-768) first. Traffic recorded today cannot be decrypted later with a quantum computer, as long as ML-KEM holds. Old clients still connect with classical groups. With Traefik, the ML-KEM-1024 hybrid (`SecP384r1MLKEM1024`) is offered too.
 - **pq-only**: only post-quantum hybrid groups, TLS 1.3 only. nginx offers `X25519MLKEM768` and `SecP384r1MLKEM1024`; Traefik offers `X25519MLKEM768` (its configuration does not accept the other names).
-- **classical**: X25519, P-256 and P-384 only. Use it only when a client or a network device fails with the larger post-quantum handshake.
+- **classical**: P-384 and P-521 only, with no post-quantum group and no 256-bit curve. It is a last resort: use it only when a client or a network device fails with the larger post-quantum handshake.
+
+Use **pq-only** where your clients allow it. **hybrid** keeps the 256-bit curves X25519 and P-256 as a fallback for old clients. Recent advice reads the NSA guidance of December 2026 as a sign that these curves are weaker than thought.
 
 To check the group, use OpenSSL 3.5 or later:
 
@@ -267,7 +279,7 @@ To check the group, use OpenSSL 3.5 or later:
 openssl s_client -connect localhost:443 -groups X25519MLKEM768 </dev/null 2>&1 | grep 'Negotiated TLS1.3 group'
 ```
 
-This covers the HTTPS port of the proxy only. Certificates are RSA, and the connections between the Alfresco services use the JDK of each image. For post-quantum TLS on those connections, see [quantum-resistant-alfresco-tls](https://github.com/aborroy/quantum-resistant-alfresco-tls).
+This covers the HTTPS port of the proxy only. Certificate signatures are not post-quantum, and the connections between the Alfresco services use the JDK of each image. For post-quantum TLS on those connections, see [quantum-resistant-alfresco-tls](https://github.com/aborroy/quantum-resistant-alfresco-tls).
 
 With Traefik and HTTPS, the generated `config/traefik-tls.yml` holds the certificate from `config/cert` and the TLS options.
 
