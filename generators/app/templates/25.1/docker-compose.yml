@@ -8,10 +8,8 @@ services:
             ALFRESCO_TAG: ${ALFRESCO_CE_TAG}
             DB: <%=db%>
             SOLR_COMMS: <%=secureComms%> <% if (solrHttpMode == 'https') { %>
-            TRUSTSTORE_TYPE: JCEKS
-            TRUSTSTORE_PASS: truststore
-            KEYSTORE_TYPE: JCEKS
-            KEYSTORE_PASS: keystore
+            TRUSTSTORE_TYPE: <%=sslStoreType%>
+            KEYSTORE_TYPE: <%=sslStoreType%>
             CERT_ALIAS: ssl.repo <% } %>
         mem_limit: <%=ram/2%>m
         depends_on: <% if (db == 'postgres') { %>
@@ -23,6 +21,15 @@ services:
              <% } %>
         environment:
             JAVA_TOOL_OPTIONS: "
+<% if (metadataKeystore == 'project') { %>
+                -Dencryption.keystore.type=PKCS12
+                -Dencryption.cipherAlgorithm=AES/CBC/PKCS5Padding
+                -Dencryption.keyAlgorithm=AES
+                -Dencryption.keystore.location=/usr/local/tomcat/metadata-keystore/keystore
+                -Dmetadata-keystore.password=<%=metadataPassword%>
+                -Dmetadata-keystore.aliases=metadata
+                -Dmetadata-keystore.metadata.password=<%=metadataPassword%>
+                -Dmetadata-keystore.metadata.algorithm=AES<% } else { %>
                 -Dencryption.keystore.type=JCEKS
                 -Dencryption.cipherAlgorithm=DESede/CBC/PKCS5Padding
                 -Dencryption.keyAlgorithm=DESede
@@ -30,15 +37,15 @@ services:
                 -Dmetadata-keystore.password=mp6yc0UD9e
                 -Dmetadata-keystore.aliases=metadata
                 -Dmetadata-keystore.metadata.password=oKIWzVdEdA
-                -Dmetadata-keystore.metadata.algorithm=DESede<% if (solrHttpMode == 'https') { %>
-                -Dssl-keystore.password=keystore
+                -Dmetadata-keystore.metadata.algorithm=DESede<% } %><% if (solrHttpMode == 'https') { %>
+                -Dssl-keystore.password=<%=sslKeystorePassword%>
                 -Dssl-keystore.aliases=ssl-alfresco-ca,ssl-repo
-                -Dssl-keystore.ssl-alfresco-ca.password=keystore
-                -Dssl-keystore.ssl-repo.password=keystore
-                -Dssl-truststore.password=truststore
+                -Dssl-keystore.ssl-alfresco-ca.password=<%=sslKeystorePassword%>
+                -Dssl-keystore.ssl-repo.password=<%=sslKeystorePassword%>
+                -Dssl-truststore.password=<%=sslTruststorePassword%>
                 -Dssl-truststore.aliases=alfresco-ca,ssl-repo-client
-                -Dssl-truststore.alfresco-ca.password=truststore
-                -Dssl-truststore.ssl-repo-client.password=truststore<% } %>
+                -Dssl-truststore.alfresco-ca.password=<%=sslTruststorePassword%>
+                -Dssl-truststore.ssl-repo-client.password=<%=sslTruststorePassword%><% } %>
                 "
             JAVA_OPTS : '
                 -XX:-UseBASE64Intrinsics
@@ -58,8 +65,8 @@ services:
                 -Dindex.subsystem.name=solr6<% if (solrHttpMode == 'secret') { %>
                 -Dsolr.sharedSecret=<%=secretPassword%> <% } %> <% if (solrHttpMode == 'https') { %>
                 -Ddir.keystore=/usr/local/tomcat/keystore
-                -Dalfresco.encryption.ssl.keystore.type=JCEKS
-                -Dalfresco.encryption.ssl.truststore.type=JCEKS <% } %>
+                -Dencryption.ssl.keystore.type=<%=sslStoreType%>
+                -Dencryption.ssl.truststore.type=<%=sslStoreType%> <% } %>
                 -Dalfresco.host=${SERVER_NAME}
                 -Dalfresco.port=<%=port%>
                 -Dapi-explorer.url=<% if (https == 'true') { %>https<%} else {%>http<%}%>://${SERVER_NAME}:<%=port%>/api-explorer
@@ -122,7 +129,8 @@ services:
           timeout: 3s
           retries: 3
           start_period: 1m
-        volumes: <% if (windows == 'false') { %>
+        volumes: <% if (metadataKeystore == 'project') { %>
+            - ./keystores/metadata:/usr/local/tomcat/metadata-keystore <% } %><% if (windows == 'false') { %>
             - ./data/alf-repo-data:/usr/local/tomcat/alf_data
             - ./logs/alfresco:/usr/local/tomcat/logs <% if (ocr == 'true') { %>
             - ./data/ocr/input:/ocr_input
@@ -247,8 +255,8 @@ services:
             SOLR_HOSTNAME: solr6
             ALFRESCO_HOSTNAME: alfresco
             ALFRESCO_COMMS: <%=secureComms%> <% if (solrHttpMode == 'https') { %>
-            TRUSTSTORE_TYPE: JCEKS
-            KEYSTORE_TYPE: JCEKS <% } %>
+            TRUSTSTORE_TYPE: <%=sslStoreType%>
+            KEYSTORE_TYPE: <%=sslStoreType%> <% } %>
             CROSS_LOCALE: "<%=crossLocale%>"
             DISABLE_CONTENT_INDEXING: "<%=disableContentIndexing%>"
         mem_limit: <%=ram/4%>m
@@ -263,24 +271,24 @@ services:
             #Create the default alfresco and archive cores
             SOLR_CREATE_ALFRESCO_DEFAULTS: "alfresco,archive" <% if (solrHttpMode == 'https') { %>
             SOLR_SSL_TRUST_STORE: "/opt/alfresco-search-services/keystore/ssl-repo-client.truststore"
-            SOLR_SSL_TRUST_STORE_PASSWORD: "truststore"
-            SOLR_SSL_TRUST_STORE_TYPE: "JCEKS"
+            SOLR_SSL_TRUST_STORE_PASSWORD: "<%=sslTruststorePassword%>"
+            SOLR_SSL_TRUST_STORE_TYPE: "<%=sslStoreType%>"
             SOLR_SSL_KEY_STORE: "/opt/alfresco-search-services/keystore/ssl-repo-client.keystore"
-            SOLR_SSL_KEY_STORE_PASSWORD: "keystore"
-            SOLR_SSL_KEY_STORE_TYPE: "JCEKS"
+            SOLR_SSL_KEY_STORE_PASSWORD: "<%=sslKeystorePassword%>"
+            SOLR_SSL_KEY_STORE_TYPE: "<%=sslStoreType%>"
             SOLR_SSL_NEED_CLIENT_AUTH: "true"
             JAVA_TOOL_OPTIONS: "
-                -Dsolr.jetty.truststore.password=truststore
-                -Dsolr.jetty.keystore.password=keystore
-                -Dssl-keystore.password=keystore
+                -Dsolr.jetty.truststore.password=<%=sslTruststorePassword%>
+                -Dsolr.jetty.keystore.password=<%=sslKeystorePassword%>
+                -Dssl-keystore.password=<%=sslKeystorePassword%>
                 -Dssl-keystore.aliases=ssl-alfresco-ca,ssl-repo-client
-                -Dssl-keystore.ssl-alfresco-ca.password=keystore
-                -Dssl-keystore.ssl-repo-client.password=keystore
-                -Dssl-truststore.password=truststore
+                -Dssl-keystore.ssl-alfresco-ca.password=<%=sslKeystorePassword%>
+                -Dssl-keystore.ssl-repo-client.password=<%=sslKeystorePassword%>
+                -Dssl-truststore.password=<%=sslTruststorePassword%>
                 -Dssl-truststore.aliases=ssl-alfresco-ca,ssl-repo,ssl-repo-client
-                -Dssl-truststore.ssl-alfresco-ca.password=truststore
-                -Dssl-truststore.ssl-repo.password=truststore
-                -Dssl-truststore.ssl-repo-client.password=truststore
+                -Dssl-truststore.ssl-alfresco-ca.password=<%=sslTruststorePassword%>
+                -Dssl-truststore.ssl-repo.password=<%=sslTruststorePassword%>
+                -Dssl-truststore.ssl-repo-client.password=<%=sslTruststorePassword%>
             " <% } %>
             SOLR_OPTS: "
                 -XX:-UseLargePages

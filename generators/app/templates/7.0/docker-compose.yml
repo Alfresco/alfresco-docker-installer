@@ -14,6 +14,15 @@ services:
             - mariadb <% } %>
         environment:
             JAVA_TOOL_OPTIONS: "
+<% if (metadataKeystore == 'project') { %>
+                -Dencryption.keystore.type=PKCS12
+                -Dencryption.cipherAlgorithm=AES/CBC/PKCS5Padding
+                -Dencryption.keyAlgorithm=AES
+                -Dencryption.keystore.location=/usr/local/tomcat/metadata-keystore/keystore
+                -Dmetadata-keystore.password=<%=metadataPassword%>
+                -Dmetadata-keystore.aliases=metadata
+                -Dmetadata-keystore.metadata.password=<%=metadataPassword%>
+                -Dmetadata-keystore.metadata.algorithm=AES<% } else { %>
                 -Dencryption.keystore.type=JCEKS
                 -Dencryption.cipherAlgorithm=DESede/CBC/PKCS5Padding
                 -Dencryption.keyAlgorithm=DESede
@@ -21,7 +30,7 @@ services:
                 -Dmetadata-keystore.password=mp6yc0UD9e
                 -Dmetadata-keystore.aliases=metadata
                 -Dmetadata-keystore.metadata.password=oKIWzVdEdA
-                -Dmetadata-keystore.metadata.algorithm=DESede
+                -Dmetadata-keystore.metadata.algorithm=DESede<% } %>
                 "
             JAVA_OPTS : '
                 -Ddb.username=alfresco
@@ -83,7 +92,8 @@ services:
                 -Docr.server.os=linux <% } %>
                 -XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80
             '
-        volumes: <% if (windows == 'false') { %>
+        volumes: <% if (metadataKeystore == 'project') { %>
+            - ./keystores/metadata:/usr/local/tomcat/metadata-keystore <% } %><% if (windows == 'false') { %>
             - ./data/alf-repo-data:/usr/local/tomcat/alf_data
             - ./logs/alfresco:/usr/local/tomcat/logs <% if (ocr == 'true') { %>
             - ./data/ocr/input:/ocr_input

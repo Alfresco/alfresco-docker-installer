@@ -80,18 +80,16 @@ ENV SOLR_COMMS $SOLR_COMMS
 
 # SSL
 ARG TRUSTSTORE_TYPE
-ARG TRUSTSTORE_PASS
 ARG KEYSTORE_TYPE
-ARG KEYSTORE_PASS
 ARG CERT_ALIAS
 
 ENV TRUSTSTORE_TYPE=$TRUSTSTORE_TYPE \
-    TRUSTSTORE_PASS=$TRUSTSTORE_PASS \
     KEYSTORE_TYPE=$KEYSTORE_TYPE \
-    KEYSTORE_PASS=$KEYSTORE_PASS \
     CERT_ALIAS=$CERT_ALIAS
 
-# Enable SSL by adding the proper Connector to server.xml
+# Enable SSL by adding the proper Connector to server.xml.
+# Tomcat replaces ${ssl-keystore.password} and ${ssl-truststore.password} with the Java system
+# properties of the Repository when it starts, so the passwords are not stored in the image.
 RUN if [ "$SOLR_COMMS" == "https" ] ; then \
       sed -i "s/\
 [[:space:]]\+<\/Engine>/\n\
@@ -103,10 +101,10 @@ RUN if [ "$SOLR_COMMS" == "https" ] ; then \
                 <SSLHostConfig hostName=\"localhost\" protocols=\"TLSv1.3\"\n\
                     certificateVerification=\"required\"\n\
                     truststoreFile=\"\/usr\/local\/tomcat\/keystore\/ssl.truststore\"\n\
-                    truststorePassword=\"${TRUSTSTORE_PASS}\" truststoreType=\"${TRUSTSTORE_TYPE}\">\n\
+                    truststorePassword=\"\${ssl-truststore.password}\" truststoreType=\"${TRUSTSTORE_TYPE}\">\n\
                     <Certificate certificateKeystoreFile=\"\/usr\/local\/tomcat\/keystore\/ssl.keystore\"\n\
                        certificateKeyAlias=\"${CERT_ALIAS}\" type=\"RSA\"\n\
-                       certificateKeystorePassword=\"${KEYSTORE_PASS}\" certificateKeystoreType=\"${KEYSTORE_TYPE}\"\/>\n\
+                       certificateKeystorePassword=\"\${ssl-keystore.password}\" certificateKeystoreType=\"${KEYSTORE_TYPE}\"\/>\n\
                 <\/SSLHostConfig>\n\
         <\/Connector>/g" ${TOMCAT_DIR}/conf/server.xml; \
     fi

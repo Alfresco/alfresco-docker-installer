@@ -390,7 +390,15 @@ When using `secret` option (only available from 7.1.0), Alfresco and SOLR commun
 
 In addition, when using `https` option, communication between SOLR and Alfresco is using Mutual TLS. This protocol includes client authentication using digital certificates, that may be also a safe alternative.
 
-With the **Jeci community fork**, `https` secures the four legs of the split search tier: Repository to Solr, trackers to Solr, trackers to Repository, and the trackers admin server on port 8085. The generated `keystores` folder then holds **PKCS12** stores (password `changeit`) signed by a development CA, whose certificates carry the compose service names (`solr`, `trackers`, `alfresco`) as subject alternative names - the trackers verify the host name, so replacing these certificates means keeping those SANs. Solr is reached over TLS only, so the Web Proxy no longer exposes `/solr`: publish port 8983 of the `solr` service and use the client certificate in `keystores/client/browser.p12` to reach the Solr admin UI.
+With `https`, the generator writes new keystores and truststores for each project to the `keystores` folder: a new CA, ECDSA P-384 keys, certificates signed with SHA-384 (CA valid for 5 years, certificates for 2 years), PKCS12 stores and random passwords. The passwords are in `keystores/passwords.properties`. Keep that file private, and keep it with the stores: when you run the generator again in a project, it keeps the stores only when it finds their passwords there. To reach the Solr admin UI, import `keystores/client/browser.p12` in your browser with the `browser.password` value. To use your own certificates, replace the stores with the same file names and aliases, and set your passwords in `passwords.properties` and `docker-compose.yml`.
+
+> **Note**: Projects made with versions up to 1.10.0 use mTLS stores that were part of the generator, with fixed passwords, so every such installation trusts the same public keys. Run the generator again in such a project to get new stores.
+
+With the **Jeci community fork**, `https` secures the four legs of the split search tier: Repository to Solr, trackers to Solr, trackers to Repository, and the trackers admin server on port 8085. The generated `keystores` folder then holds **PKCS12** stores signed by the CA of the project, whose certificates carry the compose service names (`solr`, `trackers`, `alfresco`) as subject alternative names - the trackers verify the host name, so replacing these certificates means keeping those SANs. Solr is reached over TLS only, so the Web Proxy no longer exposes `/solr`: publish port 8983 of the `solr` service and use the client certificate in `keystores/client/browser.p12` to reach the Solr admin UI.
+
+**Metadata encryption keystore**
+
+The Repository encrypts some properties with a key in the metadata encryption keystore. For ACS 7.0 and later, a new project gets its own keystore in `keystores/metadata/keystore`: PKCS12 with one AES-256 key and a random password (`metadata.password` in `keystores/passwords.properties`). When you run the generator again in an existing project that has no such keystore, the project keeps the keystore inside the Alfresco image (DESede), because the Repository needs that key to read the data it already encrypted. That image key is the same in every installation, so prefer a new project for new data.
 
 ```
 ? Do you want to use the Events service (ActiveMQ)? No
@@ -643,12 +651,15 @@ Runtime bind-mount folders under `data/` and `logs/` are typically created after
 ├── docker-compose.yml      > Main Docker Compose template
 ├── create_volumes.sh       > [Optional] Helper script to prepare Linux/macOS bind mounts
 
-├── keystores               > [SOLR HTTPS] mTLS keystores for Repository and Search
-│   ├── alfresco
+├── keystores               > Keystores of the project (ACS 7.0+)
+│   ├── passwords.properties  > Passwords of the stores in this folder
+│   ├── metadata
+│   │   └── keystore        > Metadata encryption keystore (AES-256)
+│   ├── alfresco            > [SOLR HTTPS] mTLS stores of the Repository
 │   ├── client
-│   │   └── browser.p12
-│   ├── solr
-│   └── trackers
+│   │   └── browser.p12     > [SOLR HTTPS] Client certificate for the Solr admin UI
+│   ├── solr                > [SOLR HTTPS] mTLS stores of Solr
+│   └── trackers            > [SOLR HTTPS, searchType=jeci] mTLS stores of the trackers
 
 ├── logs                    > Runtime bind-mount logs
 │   ├── alfresco            > Alfresco Repository logs

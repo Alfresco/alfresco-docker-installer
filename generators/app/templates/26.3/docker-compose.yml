@@ -9,9 +9,7 @@ services:
             DB: <%=db%><% if (searchType == 'jeci') { %>
             SOLR_COMMS: <%=secureComms%> <% if (solrHttpMode == 'https') { %>
             TRUSTSTORE_TYPE: <%=sslStoreType%>
-            TRUSTSTORE_PASS: <%=sslTruststorePassword%>
             KEYSTORE_TYPE: <%=sslStoreType%>
-            KEYSTORE_PASS: <%=sslKeystorePassword%>
             CERT_ALIAS: <%=sslCertAlias%> <% } %><% } %>
         deploy:
             resources:
@@ -44,6 +42,15 @@ services:
              <% } %>
         environment:
             JAVA_TOOL_OPTIONS: "
+<% if (metadataKeystore == 'project') { %>
+                -Dencryption.keystore.type=PKCS12
+                -Dencryption.cipherAlgorithm=AES/CBC/PKCS5Padding
+                -Dencryption.keyAlgorithm=AES
+                -Dencryption.keystore.location=/usr/local/tomcat/metadata-keystore/keystore
+                -Dmetadata-keystore.password=<%=metadataPassword%>
+                -Dmetadata-keystore.aliases=metadata
+                -Dmetadata-keystore.metadata.password=<%=metadataPassword%>
+                -Dmetadata-keystore.metadata.algorithm=AES<% } else { %>
                 -Dencryption.keystore.type=JCEKS
                 -Dencryption.cipherAlgorithm=DESede/CBC/PKCS5Padding
                 -Dencryption.keyAlgorithm=DESede
@@ -51,21 +58,21 @@ services:
                 -Dmetadata-keystore.password=mp6yc0UD9e
                 -Dmetadata-keystore.aliases=metadata
                 -Dmetadata-keystore.metadata.password=oKIWzVdEdA
-                -Dmetadata-keystore.metadata.algorithm=DESede<% if (solrHttpMode == 'https' && searchType == 'jeci') { %>
+                -Dmetadata-keystore.metadata.algorithm=DESede<% } %><% if (solrHttpMode == 'https' && searchType == 'jeci') { %>
                 -Dssl-keystore.password=<%=sslKeystorePassword%>
                 -Dssl-keystore.aliases=<%=sslCertAlias%>
                 -Dssl-keystore.<%=sslCertAlias%>.password=<%=sslKeystorePassword%>
                 -Dssl-truststore.password=<%=sslTruststorePassword%>
                 -Dssl-truststore.aliases=jeci-ca
                 -Dssl-truststore.jeci-ca.password=<%=sslTruststorePassword%><% } else if (solrHttpMode == 'https') { %>
-                -Dssl-keystore.password=keystore
+                -Dssl-keystore.password=<%=sslKeystorePassword%>
                 -Dssl-keystore.aliases=ssl-alfresco-ca,ssl-repo
-                -Dssl-keystore.ssl-alfresco-ca.password=keystore
-                -Dssl-keystore.ssl-repo.password=keystore
-                -Dssl-truststore.password=truststore
+                -Dssl-keystore.ssl-alfresco-ca.password=<%=sslKeystorePassword%>
+                -Dssl-keystore.ssl-repo.password=<%=sslKeystorePassword%>
+                -Dssl-truststore.password=<%=sslTruststorePassword%>
                 -Dssl-truststore.aliases=alfresco-ca,ssl-repo-client
-                -Dssl-truststore.alfresco-ca.password=truststore
-                -Dssl-truststore.ssl-repo-client.password=truststore<% } %>
+                -Dssl-truststore.alfresco-ca.password=<%=sslTruststorePassword%>
+                -Dssl-truststore.ssl-repo-client.password=<%=sslTruststorePassword%><% } %>
                 "
             JAVA_OPTS : '
                 -XX:-UseBASE64Intrinsics
@@ -155,7 +162,8 @@ services:
           timeout: 3s
           retries: 3
           start_period: 1m
-        volumes: <% if (windows == 'false') { %>
+        volumes: <% if (metadataKeystore == 'project') { %>
+            - ./keystores/metadata:/usr/local/tomcat/metadata-keystore <% } %><% if (windows == 'false') { %>
             - ./data/alf-repo-data:/usr/local/tomcat/alf_data
             - ./logs/alfresco:/usr/local/tomcat/logs <% if (ocr == 'true') { %>
             - ./data/ocr/input:/ocr_input

@@ -7,6 +7,7 @@ import banner from './banner.js';
 import { createMD4 } from 'hash-wasm';
 import { compare } from 'compare-versions';
 import { CERT_KEY_TYPES, isSharedCertificate, selfSignedCertificate } from './cert.js';
+import { METADATA_KEYSTORE, MTLS_FILES, PASSWORDS_FILE, formatProperties, metadataKeystore, mtlsStores, parseProperties, randomPassword } from './keystores.js';
 
 // Values of the tlsKeyExchange option.
 const TLS_KEY_EXCHANGES = ['hybrid', 'pq-only', 'classical'];
@@ -512,6 +513,75 @@ export default class AppGenerator extends Generator {
     this.fs.write(keyPath, key);
   }
 
+  // Writes the keystores of the project and returns the values the templates need.
+  // mTLS stores (solrHttpMode https): kept when keystores/passwords.properties has their passwords
+  // and every file of the layout exists; otherwise a new CA and new stores are made. Stores without
+  // a passwords file are the ones that older versions copied into every project.
+  // Metadata keystore (ACS 7.0 and later): kept when it exists with its password. A new project
+  // gets a new AES-256 keystore. An existing project without one keeps the keystore inside the
+  // Repository image, because its data may be encrypted with that key.
+  _writeKeystores() {
+    const exists = (file) => this.fs.exists(this.destinationPath(file));
+    const saved = exists(PASSWORDS_FILE) ? parseProperties(this.fs.read(this.destinationPath(PASSWORDS_FILE))) : {};
+    const passwords = {};
+    const settings = { sslStoreType: 'PKCS12', metadataKeystore: 'image', metadataPassword: '' };
+    this.keystoreStatus = { mtls: 'none', metadata: 'none' };
+
+    if (this.props.solrHttpMode === 'https') {
+      const layout = this.props.searchType === 'jeci' ? 'jeci' : 'alfresco';
+      const keep = saved['mtls.layout'] === layout &&
+        ['keystore.password', 'truststore.password', 'browser.password'].every((k) => saved[k]) &&
+        MTLS_FILES[layout].every(exists);
+      if (keep) {
+        Object.assign(passwords, {
+          'mtls.layout': layout,
+          'keystore.password': saved['keystore.password'],
+          'truststore.password': saved['truststore.password'],
+          'browser.password': saved['browser.password']
+        });
+        this.keystoreStatus.mtls = 'kept';
+      } else {
+        const replaced = MTLS_FILES[layout].some(exists);
+        const { files, passwords: p } = mtlsStores({ searchType: layout, serverName: this.props.serverName });
+        for (const [file, content] of Object.entries(files)) {
+          this.fs.write(this.destinationPath(file), content);
+        }
+        Object.assign(passwords, {
+          'mtls.layout': layout,
+          'keystore.password': p.keystorePassword,
+          'truststore.password': p.truststorePassword,
+          'browser.password': p.browserPassword
+        });
+        this.keystoreStatus.mtls = replaced ? 'replaced' : 'new';
+      }
+      settings.sslKeystorePassword = passwords['keystore.password'];
+      settings.sslTruststorePassword = passwords['truststore.password'];
+      this.browserPassword = passwords['browser.password'];
+    }
+
+    if (compare(semver(this.props.acsVersion), '7.0', '>=')) {
+      if (saved['metadata.password'] && exists(METADATA_KEYSTORE)) {
+        passwords['metadata.password'] = saved['metadata.password'];
+        this.keystoreStatus.metadata = 'kept';
+      } else if (exists('docker-compose.yml')) {
+        this.keystoreStatus.metadata = 'image';
+      } else {
+        passwords['metadata.password'] = randomPassword();
+        this.fs.write(this.destinationPath(METADATA_KEYSTORE), metadataKeystore(passwords['metadata.password']));
+        this.keystoreStatus.metadata = 'new';
+      }
+      if (passwords['metadata.password']) {
+        settings.metadataKeystore = 'project';
+        settings.metadataPassword = passwords['metadata.password'];
+      }
+    }
+
+    if (Object.keys(passwords).length) {
+      this.fs.write(this.destinationPath(PASSWORDS_FILE), formatProperties(passwords));
+    }
+    return settings;
+  }
+
   // Generate boilerplate from "templates" folder
   async writing() {
     try {
@@ -532,6 +602,8 @@ export default class AppGenerator extends Generator {
    */
   async copyDockerFiles() {
     try {
+      // Before the first await: showWarnings reads the status of the keystores.
+      const keystores = this._writeKeystores();
       // Docker Compose environment variables values
       this.fs.copyTpl(
         this.templatePath(this.props.acsVersion + '/.env'),
@@ -577,9 +649,7 @@ export default class AppGenerator extends Generator {
           tlsKeyExchange: this.props.tlsKeyExchange,
           searchType: this.props.searchType,
           opensearchDashboards: (this.props.opensearchDashboards ? 'true' : 'false'),
-          sslStoreType: (this.props.searchType === 'jeci' ? 'PKCS12' : 'JCEKS'),
-          sslKeystorePassword: (this.props.searchType === 'jeci' ? 'changeit' : 'keystore'),
-          sslTruststorePassword: (this.props.searchType === 'jeci' ? 'changeit' : 'truststore'),
+          ...keystores,
           sslCertAlias: (this.props.searchType === 'jeci' ? 'alfresco' : 'ssl.repo'),
         }
       );
@@ -646,13 +716,6 @@ export default class AppGenerator extends Generator {
           this.templatePath('images/config/traefik/tls.yml'),
           this.destinationPath('config/traefik-tls.yml'),
           { tlsKeyExchange: this.props.tlsKeyExchange }
-        );
-      }
-      // Copy mTLS Keystores
-      if (this.props.solrHttpMode === 'https') {
-        this.fs.copy(
-          this.templatePath(this.props.searchType === 'jeci' ? 'keystores-jeci' : 'keystores'),
-          this.destinationPath('keystores')
         );
       }
       // ActiveMQ
@@ -846,15 +909,29 @@ export default class AppGenerator extends Generator {
 
     }
     if (this.props.solrHttpMode === 'https') {
+      const mtls = {
+        kept: '   The mTLS keystores in the keystores folder were kept. \n',
+        replaced: '   New mTLS keystores replaced the ones in the keystores folder: \n' +
+          '   a new CA, ECDSA P-384 keys and random passwords. \n',
+        new: '   New mTLS keystores were written to the keystores folder: \n' +
+          '   a new CA, ECDSA P-384 keys and random passwords. \n'
+      }[this.keystoreStatus.mtls];
       this.log('\n   ---------------------------------------------------------------\n' +
-        '   WARNING: You selected HTTPs communication for Alfresco-Solr. \n' +
-        '   Default keystores have been provided in keystores folder. \n' +
-        '   You may replace these certificates by your own. \n' +
-        (this.props.searchType === 'jeci'
-          ? '   They are PKCS12 stores signed by a development CA, with the \n' +
-            '   service names as SANs and "changeit" as password. \n' +
-            '   Check https://gitlab.com/pristy-oss/pristy-search-services \n'
-          : '   Check https://github.com/Alfresco/alfresco-ssl-generator \n') +
+        '   NOTE: You selected HTTPs communication for Alfresco-Solr. \n' +
+        mtls +
+        '   The passwords are in keystores/passwords.properties. Keep that file \n' +
+        '   private. Import keystores/client/browser.p12 in your browser to \n' +
+        '   reach the Solr admin UI (password: browser.password). \n' +
+        '   ---------------------------------------------------------------\n');
+    }
+    if (this.keystoreStatus.metadata === 'image') {
+      this.log('\n   ---------------------------------------------------------------\n' +
+        '   WARNING: This project already exists, so the Repository keeps \n' +
+        '   the metadata encryption key of the Alfresco image (DESede). \n' +
+        '   That key is the same in every installation. New projects get \n' +
+        '   their own AES-256 key in keystores/metadata/keystore. \n' +
+        '   Do not change the key of a Repository that has data: it cannot \n' +
+        '   read encrypted properties without the old key. \n' +
         '   ---------------------------------------------------------------\n');
     }
     if (this.props.addons.includes('alf-tengine-ocr')) {

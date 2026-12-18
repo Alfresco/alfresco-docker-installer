@@ -82,7 +82,11 @@ for (const acsVersion of ['26.1', '26.2', '26.3']) {
       assert.match(compose, /ALFRESCO_TRACKER_SOLR_URL: "http:\/\/solr:8983\/solr"/);
       assert.doesNotMatch(compose, /SOLR_SSL_ENABLED/);
       assert.doesNotMatch(compose, /TRACKER_SERVER_SSL_ENABLED/);
-      assert.equal(fs.existsSync(path.join(cwd, 'keystores')), false);
+      // Only the metadata keystore: no mTLS store and no browser certificate.
+      for (const file of [...KEYSTORE_FILES, 'keystores/client/browser.p12']) {
+        assert.equal(fs.existsSync(path.join(cwd, file)), false, file);
+      }
+      assert.ok(fs.existsSync(path.join(cwd, 'keystores/metadata/keystore')));
     });
 
     test('plain http falls back to shared secret', async () => {
